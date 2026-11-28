@@ -18,7 +18,7 @@ from .findings import make_finding
 CHECKS = (
     "xss-reflected", "xss-stored", "sqli", "command-injection", "traversal",
     "ssrf", "open-redirect", "cors", "csrf", "misconfig", "secrets",
-    "jwt", "auth-session", "idor", "sweep",
+    "jwt", "auth-session", "idor", "graphql", "sweep",
 )
 SQL_ERRORS = (
     "sql syntax", "sqlite", "mysql", "postgresql", "odbc", "ora-", "unclosed quotation", "sqlstate",
@@ -758,6 +758,11 @@ def run_idor(task, client):
     return _result(lines, findings, "no cross-object read")
 
 
+def run_graphql(task, client):
+    from .surface import run_graphql as review
+    return review(task, client)
+
+
 def execute_coverage(task, client):
     check = task.get("check")
     runners = {
@@ -775,6 +780,7 @@ def execute_coverage(task, client):
         "jwt": run_jwt,
         "auth-session": run_auth_session,
         "idor": run_idor,
+        "graphql": run_graphql,
     }
     if check == "sweep":
         from .workers import StepResult

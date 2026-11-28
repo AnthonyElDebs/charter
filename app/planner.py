@@ -22,12 +22,12 @@ Workers:
 - recon discovers paths on the target origin.
 - http sends one request. Fields: method, url, headers, body, use_session.
 - api-top10 runs one check: inventory, misconfig, auth-setup, bola, injection, or mass-assignment.
-- coverage runs one check: xss-reflected, xss-stored, sqli, command-injection, traversal, ssrf, open-redirect, cors, csrf, misconfig, secrets, jwt, auth-session, idor, or sweep.
+- coverage runs one check: xss-reflected, xss-stored, sqli, command-injection, traversal, ssrf, open-redirect, cors, csrf, misconfig, secrets, jwt, auth-session, idor, graphql, or sweep.
 - ffuf, nuclei, zap, and sqlmap drive those installed tools through the capture proxy. ffuf accepts a wordlist of path segments and otherwise uses the bundled list. sqlmap needs a URL with a query string. nuclei and zap need one in-scope URL.
 
 auth-setup creates a session from operator credentials when they were supplied, otherwise it registers a lab user. The token and cookie stay in the worker. Set use_session true to reuse the session. Do not invent or repeat tokens, passwords, or cookie values.
 
-The engine crawls the target and then runs xss-reflected, xss-stored, sqli, traversal, ssrf, open-redirect, cors, csrf, misconfig, secrets, jwt, auth-session, and idor in code. That matrix does not need to be restated. auth-setup is a useful follow-up when the goal needs an authenticated page and the matrix has not already created a session.
+The engine crawls the target, reads same-origin JavaScript for extra routes, imports in-scope OpenAPI operations, reviews GraphQL when that endpoint is in scope, and then runs xss-reflected, xss-stored, sqli, traversal, ssrf, open-redirect, cors, csrf, misconfig, secrets, jwt, auth-session, idor, and graphql in code. That matrix does not need to be restated. Out-of-origin URLs found in scripts or specs are not requested. auth-setup is a useful follow-up when the goal needs an authenticated page and the matrix has not already created a session.
 
 Set goal_proven to true only when the findings list already contains an item with proven true that satisfies the goal. The code ignores that claim until a proven finding is bound to captured HTTP evidence.
 
@@ -56,7 +56,7 @@ CHECKS = {"inventory", "misconfig", "auth-setup", "bola", "injection", "mass-ass
 COVERAGE_CHECKS = {
     "xss-reflected", "xss-stored", "sqli", "command-injection", "traversal",
     "ssrf", "open-redirect", "cors", "csrf", "misconfig", "secrets",
-    "jwt", "auth-session", "idor", "sweep",
+    "jwt", "auth-session", "idor", "graphql", "sweep",
 }
 METHODS = {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
 HEADER_NAMES = {"accept", "content-type", "authorization", "cookie", "origin"}

@@ -171,14 +171,18 @@ def discover(task, client, paths):
         client.enforce(client.target or client.charter["allow"][0])
     findings, lines = [], []
     ledger = getattr(client, "ledger", None)
+    from .surface import harvest_scripts
     if ledger is not None and ledger.recon_turns:
-        _fetch(task, client, ledger.pending()[:30], findings, lines)
+        pages = _fetch(task, client, ledger.pending()[:30], findings, lines)
+        harvest_scripts(task, client, pages, findings, lines)
         return StepResult("\n".join(lines) or "no unseen links remained", findings)
     pages = _fetch(task, client, candidates(client, paths), findings, lines)
+    extra = []
     if ledger is not None:
-        _fetch(task, client, ledger.pending()[:30], findings, lines)
+        extra = _fetch(task, client, ledger.pending()[:30], findings, lines)
     else:
-        _fetch(task, client, _links_from(pages), findings, lines)
+        extra = _fetch(task, client, _links_from(pages), findings, lines)
+    harvest_scripts(task, client, list(pages) + list(extra), findings, lines)
     return StepResult("\n".join(lines) or "no in-scope discovery URL", findings)
 
 
