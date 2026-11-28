@@ -89,6 +89,8 @@ def run_pipeline(client):
     ledger.pipeline_done = True
     intent = "coverage matrix on discovered endpoints"
     findings, lines = [], []
+    from .surface import expand_surface
+    expand_surface(client, findings, lines)
     origin = _origin(client)
     for check in SITE_CHECKS:
         _run(client, ledger, {"worker": "coverage", "check": check, "intent": intent, "url": origin}, findings, lines)

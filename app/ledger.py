@@ -28,9 +28,12 @@ class Ledger:
         self.attempts = {}
         self.fetched = set()
         self.queue = []
+        self.foreign = []
         self.recon_turns = 0
         self.mapped = False
         self.pipeline_done = False
+        self.specs_imported = False
+        self.graphql_done = False
 
     def _row(self, url):
         key = _key(url)
@@ -39,6 +42,7 @@ class Ledger:
         parts = urlsplit(key)
         return self.endpoints.setdefault(key, {
             "url": key, "path": parts.path or "/", "params": [], "forms": [], "sample": "",
+            "methods": [],
         })
 
     def _add_param(self, row, name):
@@ -51,11 +55,42 @@ class Ledger:
         """Remember a same-origin URL and its query names before it is fetched again."""
         row = self._row(url)
         if row is None:
-            return
+            return row
         for name, _value in parse_qsl(urlsplit(url).query, keep_blank_values=True):
             self._add_param(row, name)
         if row["params"] and not row["sample"]:
             row["sample"] = url.split("#", 1)[0]
+        return row
+
+    def record_surface(self, url, params=None, method=None):
+        """Add an in-scope path and parameter names as extra matrix surface."""
+        row = self.record_url(url)
+        if row is None:
+            return None
+        for name in params or []:
+            self._add_param(row, name)
+        verb = str(method or "").upper()
+        methods = row.setdefault("methods", [])
+        if verb and verb not in methods and len(methods) < 8:
+            methods.append(verb)
+        if row["params"] and not row["sample"]:
+            row["sample"] = row["url"]
+        self._enqueue(url)
+        return row
+
+    def record_foreign(self, url, source="js"):
+        """Remember an out-of-origin URL. It is never enqueued or fetched."""
+        text = str(url or "").split("#", 1)[0].strip()
+        if not text:
+            return
+        parts = urlsplit(text)
+        if parts.scheme not in {"http", "https"} or not parts.netloc:
+            return
+        if any(item["url"] == text for item in self.foreign):
+            return
+        if len(self.foreign) >= 40:
+            return
+        self.foreign.append({"url": text, "source": str(source or "js")[:40]})
 
     def observe(self, exchange):
         if exchange is None or exchange.blocked or exchange.skipped or not exchange.url:
@@ -127,4 +162,5 @@ class Ledger:
             })
         attempts = [f"{path} {check} {outcome}" for (path, check), outcome in list(self.attempts.items())[:40]]
         return {"mapped": self.mapped, "recon_turns": self.recon_turns,
-                "pipeline_done": self.pipeline_done, "endpoints": endpoints, "attempts": attempts}
+                "pipeline_done": self.pipeline_done, "endpoints": endpoints, "attempts": attempts,
+                "out_of_origin": len(self.foreign)}
