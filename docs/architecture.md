@@ -6,6 +6,8 @@ The host approval utility creates a lab-only Ed25519 key, enrolls its public key
 
 The proxy verifies each request against the current signed bytes. It compares the scheme, host, effective port and path segment boundaries. Deny rules take precedence. It forwards an in-scope method, rebuilds the upstream headers from the URL that passed the charter, and limits the capture rate. A TLS tunnel is accepted only when the host and port match an allow rule. Authorization failures are recorded with a URL digest. Missing approval, failed signature verification and an unavailable audit database all prevent forwarding.
 
+At connection time the gate re-resolves the authorized hostname, re-applies the signed charter to that host and the resolved address, and pins the address that passed so a later DNS change cannot steer the socket (CHARTER_DIAL_RECHECK, on by default). Loopback, link-local, and reserved addresses are refused unless the charter named them. HTTP redirects are followed only after the same scope check; an out-of-scope Location is not requested. Outbound hops through the campaign client use a per-host token bucket, a small jitter, global and per-host concurrency caps, and retries on 429 and 503 that honor Retry-After (CHARTER_EGRESS_*).
+
 The operator chooses the target on the dashboard or with `--url`. Localhost is only the bundled lab. Another origin, such as the public Zero Bank demo at `http://zero.webappsecurity.com/`, is authorized with `python lab.py --operator ID --target URL --approve-target`. The dashboard does not hold the signing key.
 
 ## Campaign loop
