@@ -18,6 +18,7 @@ from mitmproxy import http, options
 from mitmproxy.tools.dump import DumpMaster
 from charter import check, Refused
 from . import storage
+from .dial import default_resolve, dial_enabled, pin_upstream
 from .evidence import assess, capture
 
 
@@ -107,6 +108,7 @@ class Gate:
         self.approved_clients = {}
         self.next_capture = 0.0
         self.min_interval = _interval()
+        self.resolve = default_resolve
 
     def refuse(self, flow, reason, details):
         flow.response = http.Response.make(403, b"Blocked by Charter\n")
@@ -163,6 +165,7 @@ class Gate:
                 raise Refused("Local capture rate limit")
             host, upstream = upstream_of(req.url)
             run = storage.begin(details, True, "Signature, scope and test window verified")
+            upstream = (upstream[0], upstream[1], urlsplit(req.url).scheme)
         except (OSError, ValueError, TimeoutError) as exc:
             self.approved_clients.pop(flow.client_conn.id, None)
             self.refuse(flow, str(exc) if isinstance(exc, Refused) else "Missing or invalid approval bundle", details)
@@ -174,10 +177,29 @@ class Gate:
         req.headers = forwarded_headers(req, host)
         flow.response = None
 
+    def _upstream_enforce(self, url):
+        from .scope_gate import open_scope, restrictions_open
+        if restrictions_open():
+            return open_scope(url)
+        return check(active_charter(self.root, url), {})
+
     def server_connect(self, data):
         expected = self.approved_clients.get(data.client.id)
         if expected is None or not same_upstream(expected, data.server.address):
             data.server.error = "Unapproved upstream connection"
+            return
+        if not dial_enabled():
+            return
+        host, port = expected[0], expected[1]
+        scheme = expected[2] if len(expected) > 2 else ("https" if port == 443 else "http")
+        try:
+            pinned = pin_upstream(host, port, resolve=self.resolve, enforce=self._upstream_enforce,
+                                  scheme=scheme)
+        except Refused:
+            data.server.error = "Unapproved upstream connection"
+            return
+        if pinned:
+            data.server.address = (pinned, port)
 
     def client_disconnected(self, client):
         self.approved_clients.pop(client.id, None)
